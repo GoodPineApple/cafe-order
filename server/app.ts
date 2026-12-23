@@ -1,8 +1,10 @@
-// server/app.ts — 오즈 카페 API : 오류 처리 · MySQL 연결 (DAY57)
+// server/app.ts — 오즈 카페 API : API 문서 · MySQL 연결 (DAY58)
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
+import { readFile } from 'node:fs/promises';
 import cors from 'cors';
 import morgan from 'morgan';
+import swaggerUi from 'swagger-ui-express';
 import { sequelize } from './db.ts';
 import { httpError, toHttpError } from './errors.ts';
 import type { HttpError } from './errors.ts';
@@ -13,11 +15,14 @@ import authRouter from './routes/auth.ts';
 const app = express();
 const PORT = Number(process.env.PORT || 8081);
 
+// API 명세 — 서버를 켤 때 openapi.json을 한 번 읽어 객체로 (DAY58)
+const openapi = JSON.parse(await readFile('openapi.json', 'utf8'));
+
 // 응답 헤더에서 X-Powered-By: Express를 빼기
 app.disable('x-powered-by');
 
 // ① 요청 로그 — morgan의 dev 형식 : 메서드 · 주소 · 상태 코드 (DAY57)
-app.use(TODO 1('dev'));
+app.use(morgan('dev'));
 
 // ② CORS — 카페 앱 개발 서버(npm run dev)의 JavaScript만 응답을 읽게
 app.use(cors({ origin: 'http://localhost:5173' }));
@@ -32,10 +37,12 @@ app.get('/', (req, res) => {
 
 // ⑤ /menus는 메뉴, /orders는 주문, /auth는 회원가입 · 로그인 라우터로
 //    /uploads는 올린 사진 — uploads 폴더의 파일을 그대로 보냄 (DAY56)
+//    /docs는 API 문서 — openapi.json을 Swagger UI 화면으로 (DAY58)
 app.use('/menus', menusRouter);
 app.use('/orders', ordersRouter);
 app.use('/auth', authRouter);
 app.use('/uploads', express.static('uploads'));
+app.use('TODO 1', swaggerUi.serve, swaggerUi.TODO 2(openapi));
 
 // ⑥ 위에서 아무도 응답하지 않은 요청 — 없는 주소 (오류를 던져 ⑦로)
 app.use((req, res) => {
@@ -47,7 +54,7 @@ app.use((err: HttpError, req: Request, res: Response, next: NextFunction) => {
   // 응답을 이미 보내기 시작했으면 Express에 맡김
   if (res.headersSent) return next(err);
   // 패키지가 만든 오류는 상태 코드 · 한국어 메시지로
-  const error = TODO 2(err);
+  const error = toHttpError(err);
   const status = error.status || 500;
   // 서버 쪽 오류만 스택을 터미널에
   if (status >= 500) console.error(err.stack);
